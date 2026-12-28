@@ -16,8 +16,21 @@ func bench0[T support.KeyType]() {
 	)
 }
 
+func benchPerson() {
+	var b *bwarr.BWArr[support.Person]
+	support.Bench(
+		func() { b = bwarr.New(support.PersonCompare, 0) },
+		func(key support.Person) { b.Insert(key) },
+		func(key support.Person) {
+			_, ok := b.Get(key)
+			support.Assert(ok)
+		},
+	)
+}
+
 func main() {
 	bench0[int32]()
 	bench0[uint64]()
 	bench0[string]()
+	benchPerson()
 }

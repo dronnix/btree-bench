@@ -9,11 +9,15 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"unsafe"
 )
 
 type KeyType interface {
-	~int32 | ~uint64 | ~string
+	int32 | uint64 | string
+}
+
+// ItemType is any type that can be benchmarked: an ordered key or a Person.
+type ItemType interface {
+	KeyType | Person
 }
 
 func shuffle[T any](rng *rand.Rand, slice []T) {
@@ -23,24 +27,45 @@ func shuffle[T any](rng *rand.Rand, slice []T) {
 	}
 }
 
-func randKeys[T KeyType](rng *rand.Rand, N int) []T {
-	var empty T
-	var keys []T
-	if _, ok := any(empty).(string); ok {
-		strs := make([]string, N)
-		for i, j := range rng.Perm(N) {
-			strs[i] = strconv.Itoa(j)
+func randKeys[T ItemType](rng *rand.Rand, N int) []T {
+	keys := make([]T, N)
+	perm := rng.Perm(N)
+	switch keys := any(keys).(type) {
+	case []int32:
+		for i, j := range perm {
+			keys[i] = int32(j)
 		}
-		keys = unsafe.Slice((*T)(unsafe.Pointer(unsafe.SliceData(strs))),
-			len(strs))
-
-	} else {
-		keys = make([]T, N)
-		for i, j := range rng.Perm(N) {
-			keys[i] = T(j)
+	case []uint64:
+		for i, j := range perm {
+			keys[i] = uint64(j)
 		}
+	case []string:
+		for i, j := range perm {
+			keys[i] = strconv.Itoa(j)
+		}
+	case []Person:
+		for i, j := range perm {
+			keys[i] = MakePerson(j)
+		}
+	default:
+		panic("unsupported key type")
 	}
 	return keys
+}
+
+func sortKeys[T ItemType](keys []T) {
+	switch keys := any(keys).(type) {
+	case []int32:
+		slices.Sort(keys)
+	case []uint64:
+		slices.Sort(keys)
+	case []string:
+		slices.Sort(keys)
+	case []Person:
+		slices.SortFunc(keys, PersonCompare)
+	default:
+		panic("unsupported key type")
+	}
 }
 
 func run(label string, nruns int, pre, op func(), done func(float64)) {
@@ -81,7 +106,7 @@ func writeOutput(N int, elapsed time.Duration) {
 	)
 }
 
-func bench[T KeyType](clear func(), insert func(key T),
+func bench[T ItemType](clear func(), insert func(key T),
 	get func(key T), R int, N int,
 ) {
 	seed := uint64(time.Now().UnixNano())
@@ -91,7 +116,7 @@ func bench[T KeyType](clear func(), insert func(key T),
 	run("insert(seq)", R, func() {
 		clear()
 		keys = randKeys[T](rng, N)
-		slices.Sort(keys)
+		sortKeys(keys)
 	}, func() {
 		for i := range N {
 			insert(keys[i])
@@ -114,7 +139,7 @@ func bench[T KeyType](clear func(), insert func(key T),
 	// new keys get allocated for each run
 	run("get(seq)", R, func() {
 		keys = randKeys[T](rng, N)
-		slices.Sort(keys)
+		sortKeys(keys)
 	}, func() {
 		for i := range N {
 			get(keys[i])
@@ -153,7 +178,7 @@ func AssertN2(x any, cond bool) {
 	}
 }
 
-func Bench[T KeyType](clear func(), insert func(key T), get func(key T),
+func Bench[T ItemType](clear func(), insert func(key T), get func(key T),
 ) {
 	R, err := strconv.Atoi(os.Getenv("R"))
 	if err != nil {

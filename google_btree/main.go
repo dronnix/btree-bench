@@ -14,8 +14,24 @@ func bench0[T support.KeyType]() {
 	)
 }
 
+func benchPerson() {
+	var b *btree.BTreeG[support.Person]
+	support.Bench(
+		func() { b = btree.NewG(32, support.PersonLess) },
+		func(key support.Person) {
+			_, replaced := b.ReplaceOrInsert(key)
+			support.Assert(!replaced)
+		},
+		func(key support.Person) {
+			_, ok := b.Get(key)
+			support.Assert(ok)
+		},
+	)
+}
+
 func main() {
 	bench0[int32]()
 	bench0[uint64]()
 	bench0[string]()
+	benchPerson()
 }
