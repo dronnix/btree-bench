@@ -43,6 +43,84 @@ int R = 50;
 #define BGEN_BSEARCH
 #include "bgen.h"
 
+// Person is a large plain struct (216 bytes, no pointers) that is stored by
+// value. Items are ordered by the id field only.
+// The same layout is used by the Go, Rust and C++ benchmarks.
+struct person {
+    uint64_t id;
+    uint32_t age;
+    uint32_t zip;
+    double balance;
+    char first_name[32];
+    char last_name[32];
+    char email[64];
+    char address[64];
+};
+
+_Static_assert(sizeof(struct person) == 216, "unexpected size of person");
+
+#define BGEN_NAME      kv_Person
+#define BGEN_TYPE      struct person
+#define BGEN_MALLOC    return malloc(size);
+#define BGEN_FREE      free(ptr);
+#define BGEN_NOATOMIC
+#define BGEN_NOPATHHINT
+#define BGEN_FANOUT 32
+#define BGEN_COMPARE      { return a.id < b.id ? -1 : a.id > b.id; }
+#define BGEN_BSEARCH
+#include "bgen.h"
+
+// Writes the decimal digits of x into dst and returns the number of digits.
+static size_t put_num(char *dst, int x) {
+    char buf[20];
+    size_t n = 0;
+    do {
+        buf[n++] = '0' + x % 10;
+        x /= 10;
+    } while (x > 0);
+    for (size_t i = 0; i < n; i++) {
+        dst[i] = buf[n-i-1];
+    }
+    return n;
+}
+
+// Copies the string into dst and returns the number of copied bytes.
+static size_t put_str(char *dst, const char *str) {
+    size_t n = strlen(str);
+    memcpy(dst, str, n);
+    return n;
+}
+
+static int32_t make_int32(int j) {
+    return j;
+}
+static uint64_t make_uint64(int j) {
+    return j;
+}
+static char *make_string(int j) {
+    char buf[20];
+    snprintf(buf, 20, "%d", j);
+    char *key = malloc(strlen(buf)+1);
+    assert(key);
+    strcpy(key, buf);
+    return key;
+}
+static struct person make_Person(int j) {
+    struct person p = { 0 };
+    p.id = j;
+    p.age = j % 100;
+    p.zip = 10000 + j % 90000;
+    p.balance = (double)j * 1.5;
+    put_num(p.first_name + put_str(p.first_name, "First"), j);
+    put_num(p.last_name + put_str(p.last_name, "Last"), j);
+    size_t n = put_str(p.email, "person");
+    n += put_num(p.email + n, j);
+    put_str(p.email + n, "@example.com");
+    n = put_num(p.address, j);
+    put_str(p.address + n, " Main Street");
+    return p;
+}
+
 static int compare_int32(const void *a, const void *b) {
     return *(int32_t*)a < *(int32_t*)b ? -1 : *(int32_t*)a > *(int32_t*)b;
 }
@@ -51,6 +129,10 @@ static int compare_uint64(const void *a, const void *b) {
 }
 static int compare_string(const void *a, const void *b) {
     return strcmp(a, b);
+}
+static int compare_Person(const void *a, const void *b) {
+    return ((struct person*)a)->id < ((struct person*)b)->id ? -1 :
+           ((struct person*)a)->id > ((struct person*)b)->id;
 }
 static int compare_double(const void *a, const void *b) {
     return *(double*)a < *(double*)b ? -1 : *(double*)a > *(double*)b;
@@ -94,20 +176,8 @@ static int compare_double(const void *a, const void *b) {
     free(keys); keys = 0; \
     keys = malloc(N * sizeof(type)); \
     assert(keys); \
-    if (strcmp(#name,"string")==0) { \
-        char buf[20]; \
-        for (int i = 0; i < N; i++) { \
-            int j = perm[i]; \
-            snprintf(buf, 20, "%d", j); \
-            keys[i] = (type)(uintptr_t)malloc(strlen(buf)+1); \
-            assert(keys[i]); \
-            strcpy((char*)(uintptr_t)keys[i], buf); \
-        } \
-    } else { \
-        for (int i = 0; i < N; i++) { \
-            int j = perm[i]; \
-            keys[i] = (type)(uintptr_t)j; \
-        } \
+    for (int i = 0; i < N; i++) { \
+        keys[i] = make_##name(perm[i]); \
     } \
     free(perm); \
 }
@@ -177,6 +247,7 @@ int main(void) {
     bench(int32, int32_t, {})
     bench(uint64, uint64_t, {})
     bench(string, char*, {free(keys[i]);} )
+    bench(Person, struct person, {})
 
     return 0;
 }

@@ -28,6 +28,76 @@ impl KeyType for String {
     fn name(&self) -> &str { "string" }
 }
 
+// Person is a large plain struct (216 bytes, no pointers) that is stored by
+// value. Items are ordered by the id field only.
+// The same layout is used by the Go, C and C++ benchmarks.
+#[allow(dead_code)]
+#[repr(C)]
+#[derive(Clone)]
+struct Person {
+    id: u64,
+    age: u32,
+    zip: u32,
+    balance: f64,
+    first_name: [u8; 32],
+    last_name: [u8; 32],
+    email: [u8; 64],
+    address: [u8; 64],
+}
+
+impl Default for Person {
+    fn default() -> Self {
+        Person {
+            id: 0,
+            age: 0,
+            zip: 0,
+            balance: 0.0,
+            first_name: [0; 32],
+            last_name: [0; 32],
+            email: [0; 64],
+            address: [0; 64],
+        }
+    }
+}
+
+impl PartialEq for Person {
+    fn eq(&self, other: &Self) -> bool { self.id == other.id }
+}
+impl Eq for Person {}
+impl PartialOrd for Person {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for Person {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering { self.id.cmp(&other.id) }
+}
+
+// Copies the parts one after another into dst, which is zero filled.
+fn fill_field(dst: &mut [u8], parts: &[&str]) {
+    let mut n = 0;
+    for part in parts {
+        dst[n..n + part.len()].copy_from_slice(part.as_bytes());
+        n += part.len();
+    }
+}
+
+impl KeyType for Person {
+    fn make_key(&mut self, x: usize) {
+        let num = x.to_string();
+        *self = Person::default();
+        self.id = x as u64;
+        self.age = (x % 100) as u32;
+        self.zip = (10000 + x % 90000) as u32;
+        self.balance = (x as f64) * 1.5;
+        fill_field(&mut self.first_name, &["First", &num]);
+        fill_field(&mut self.last_name, &["Last", &num]);
+        fill_field(&mut self.email, &["person", &num, "@example.com"]);
+        fill_field(&mut self.address, &[&num, " Main Street"]);
+    }
+    fn name(&self) -> &str { "Person" }
+}
+
 fn make_key<T: KeyType + Default>(x: usize) -> T {
     let mut out = T::default();
     out.make_key(x);
@@ -136,4 +206,6 @@ fn main() {
     bench::<i32>();
     bench::<u64>();
     bench::<String>();
+    assert_eq!(std::mem::size_of::<Person>(), 216);
+    bench::<Person>();
 }
