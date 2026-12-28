@@ -2,6 +2,8 @@ github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dronnix/bwarr v1.2.1 h1:jmp3v8GfAW+S5APrD90VG2MKQPAilFMe0sbDQasaBwo=
 github.com/dronnix/bwarr v1.2.1/go.mod h1:cJ5q7tQP18fJ4ZiH55zyZu1+tC80+9GAFyet9NApbFg=
+github.com/dronnix/bwarr v1.2.2 h1:hfaYwGEP0mrHcz6NPa893lrgUm9zNh395xplYImts0k=
+github.com/dronnix/bwarr v1.2.2/go.mod h1:cJ5q7tQP18fJ4ZiH55zyZu1+tC80+9GAFyet9NApbFg=
 github.com/google/btree v1.1.3 h1:CVpQJjYgC4VbzxeGVHfvZrv1ctoYCAI8vbl07Fcxlyg=
 github.com/google/btree v1.1.3/go.mod h1:qOPhT0dTNdNzV6Z/lhRX0YXUafgPLFUh+gZMl761Gm4=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
